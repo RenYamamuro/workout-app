@@ -373,6 +373,7 @@ button.start-btn span { font-size: var(--t-sm); opacity: .85; font-weight: 500; 
 .wo-nav button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wo-nav button i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .wo-nav button svg { display: none; width: 14px; height: 14px; }
+.wo-nav button.partial { background: var(--accent-wash); color: var(--accent); }
 .wo-nav button.done { background: var(--accent-btn); color: #fff; }
 .wo-nav button.done i { display: none; }
 .wo-nav button.done svg { display: block; }
@@ -539,6 +540,24 @@ body:not([data-screen="workout"]) .wo-bar { display: none; }
 .set .r { flex: 1; }
 .set .step-btn { flex: none; width: 44px; height: 44px; margin: 0 -4px; color: var(--accent); display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-pill); }
 .set .del { flex: none; width: 44px; height: 44px; margin: 0 -10px 0 -4px; color: var(--ink-3); display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-pill); }
+.set { display: grid; grid-template-columns: 22px minmax(0,1fr) 44px; gap: 2px 4px; padding-block: 8px; }
+.set .no { grid-column: 1; grid-row: 1; align-self: start; padding-top: 4px; }
+.set .prior { grid-column: 2; grid-row: 1; color: var(--ink-3); font-size: var(--t-sm); }
+.set .del { grid-column: 3; grid-row: 1; margin: 0; }
+.set .set-controls { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.set .set-control { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; align-items: center; }
+.set .set-control .step-btn { margin: 0; }
+.set .set-control input { min-height: 44px; padding: 0 2px; text-align: center; }
+.set .set-control .f { display: grid; gap: 0; text-align: center; }
+.set .set-control .unit { font-size: var(--t-xs); }
+.set .set-control input::-webkit-inner-spin-button, .set .set-control input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.set .set-control input { appearance: textfield; }
+@media (max-width: 350px) {
+  .set .set-controls { grid-template-columns: 1fr; gap: 2px; }
+  .set .set-control { grid-template-columns: 44px minmax(0,1fr) 44px; }
+  .set .set-control .f { display: flex; }
+  .set .set-control .unit { width: 28px; }
+}
 .set-foot { display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s4); border-top: 1px solid var(--line); }
 .set-foot .link { padding: 0; display: inline-flex; align-items: center; gap: 6px; }
 .step-pick { margin-left: auto; min-height: 44px; color: var(--ink-3); font-size: var(--t-md); }
@@ -610,6 +629,15 @@ input.bw-input { width: 96px; text-align: right; font-variant-numeric: tabular-n
 .empty { text-align: center; padding: var(--s7) var(--s4); color: var(--ink-3); font-size: var(--t-md); }
 
 /* ---------- 推定1RMの推移グラフ ---------- */
+.completion-dialog { width: min(90vw, 420px); max-height: 90vh; overflow: auto; border: 0; border-radius: 20px; padding: 24px; background: var(--panel); color: var(--ink); }
+.completion-dialog::backdrop { background: rgba(0,0,0,.45); }
+.completion-dialog h2 { margin: 0 0 20px; font-size: var(--t-lg); }
+.completion-dialog dl { display: grid; grid-template-columns: 1fr auto; gap: 12px; }
+.completion-dialog dd { margin: 0; font-weight: 600; text-align: right; }
+.completion-dialog form { margin-top: 24px; }
+#logList .exercise-history-card { display: block; width: 100%; text-align: left; padding: var(--s4); }
+.exercise-history-card > span { display: block; margin-top: 4px; color: var(--ink-3); font-size: var(--t-sm); }
+.exercise-history-card .trend { max-width: 360px; margin-bottom: 0; }
 .trend { margin: var(--s2) 0 var(--s3); }
 .trend-sum { display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; font-size: var(--t-sm); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .trend-sum b { font-size: var(--t-md); color: var(--ink); font-weight: 600; }
@@ -753,6 +781,7 @@ input.bw-input { width: 96px; text-align: right; font-variant-numeric: tabular-n
       <label for="dateInput">実施日</label>
       <input type="date" id="dateInput">
     </div>
+    <p id="setProgress" class="muted" style="margin:0 0 6px;text-align:right"></p>
     <nav class="wo-nav" id="woNav" aria-label="種目の一覧"></nav>
     <div id="exerciseList"></div>
     <div class="card memo-card">
@@ -838,6 +867,12 @@ input.bw-input { width: 96px; text-align: right; font-variant-numeric: tabular-n
 
   <!-- 履歴画面 -->
   <section id="historyScreen" hidden>
+    <div class="hist-filter" id="historyMode">
+      <span class="seg full">
+        <button data-mode="sessions">トレーニング</button>
+        <button data-mode="exercises">種目別</button>
+      </span>
+    </div>
     <div class="hist-filter" id="historyFilterRow">
       <span class="seg full" id="historyFilter">
         <button data-hf="all">すべて</button>
@@ -877,6 +912,12 @@ input.bw-input { width: 96px; text-align: right; font-variant-numeric: tabular-n
 
 <div class="toast" id="toast" hidden></div>
 
+<dialog id="completionDialog" class="completion-dialog" aria-labelledby="completionTitle">
+  <h2 id="completionTitle"></h2>
+  <dl id="completionStats"></dl>
+  <p class="pb" id="completionBests" hidden></p>
+  <form method="dialog"><button class="primary" autofocus>ホームへ戻る</button></form>
+</dialog>
 <!-- 図解の拡大 + 写真の登録 -->
 <div class="modal" id="modal" hidden>
   <div class="modal-card">
@@ -932,6 +973,13 @@ function t(ja, vars) {
 const plural = (n, one, many) => n + " " + (Number(n) === 1 ? one : many);
 
 const EN = {
+  "レップ数": "Reps", "回数を減らす": "Decrease reps", "回数を増やす": "Increase reps",
+  "{n}/{s}セット完了": "{n}/{s} sets completed", "実施中": "In progress", "未実施": "Not started",
+  "スキップ": "Skipped", "トレーニング": "Workouts", "種目別": "Exercises",
+  "ホームへ戻る": "Back to home", "{m} 完了！": "{m} complete!", "実施種目": "Exercises",
+  "セット": "Sets", "前回比": "vs. previous",
+  "記録を保存できませんでした。": "Couldn't save the workout.",
+  "前回の実施": "Last performed", "初回": "First time", "{n}セット": "{n} sets",
   // 共通・画面
   "戻る": "Back", "ホーム": "Home", "履歴": "History", "設定": "Settings", "閉じる": "Close",
   "メインメニュー": "Main menu", "PUSH・PULL・LEG の3分割": "Push / Pull / Legs split",
@@ -1872,6 +1920,8 @@ function renderState(state) {
 
 window.addEventListener("popstate", event => {
   handlingPop = true;
+  const completion = document.getElementById("completionDialog");
+  if (completion.open) completion.close();
   const next = event.state || { s: "home" };
 
   // ポップアップを開いた状態で戻ったときは、閉じるだけにする（下の画面は作り直さない）
@@ -1943,8 +1993,13 @@ function renderHome() {
   // 次にやるメニューを、いちばん押しやすい大きなボタンで出す（続きの入力があるときはそちらを優先）
   const start = document.getElementById("startNext");
   start.hidden = draftHasInput(draft);
+  const nextExercises = MENUS[next].exercises;
+  const nextSets = nextExercises.reduce((n, def) => n + parseTarget(def.target).sets, 0);
+  const lastDate = lastDoneOf(next);
+  const lastText = lastDate ? formatDate(lastDate) : t("初回");
   start.innerHTML = '<b>' + t("{m} を始める", { m: menuName(next) }) + '</b>' +
-    '<span>' + menuTitle(next) + ' · ' + t("{n}種目", { n: MENUS[next].exercises.length }) + '</span>';
+    '<span>' + menuTitle(next) + ' · ' + t("{n}種目", { n: nextExercises.length }) + ' · ' + t("{n}セット", { n: nextSets }) + '</span>' +
+    '<span>' + t("前回の実施") + '：' + lastText + '</span>';
   start.onclick = () => renderWorkout(next);
 
   goTo({ s: "home" });
@@ -2509,16 +2564,23 @@ function updateProgress() {
   if (!draft) return;
   const hasSet = ex => ex.sets.some(s => s.reps !== "" && Number(s.reps) > 0);
   const active = draft.exercises.filter(ex => !ex.skipped);
-  const done = active.filter(hasSet).length;
+  const complete = ex => ex.sets.length > 0 && ex.sets.every(s => Number(s.reps) > 0);
+  const done = active.filter(complete).length;
+  const totalSets = active.reduce((n, ex) => n + ex.sets.length, 0);
+  const doneSets = active.reduce((n, ex) => n + ex.sets.filter(s => Number(s.reps) > 0).length, 0);
   const prefix = draft.editingId ? t("編集：") : "";
   titleEl.innerHTML = prefix + menuName(draft.menu) +
     '<span class="count">' + done + " / " + active.length + "</span>";
-  document.getElementById("woBar").style.width = (active.length ? done / active.length * 100 : 100) + "%";
+  document.getElementById("setProgress").textContent = t("{n}/{s}セット完了", { n: doneSets, s: totalSets });
+  document.getElementById("woBar").style.width = (totalSets ? doneSets / totalSets * 100 : 0) + "%";
   const chips = document.getElementById("woNav").children;
   draft.exercises.forEach((ex, i) => {
     if (!chips[i]) return;
-    chips[i].classList.toggle("done", !ex.skipped && hasSet(ex));
+    chips[i].classList.toggle("done", !ex.skipped && complete(ex));
+    chips[i].classList.toggle("partial", !ex.skipped && hasSet(ex) && !complete(ex));
+    chips[i].setAttribute("aria-label", exName(ex.name) + " · " + t(ex.skipped ? "スキップ" : complete(ex) ? "完了" : hasSet(ex) ? "実施中" : "未実施"));
     chips[i].classList.toggle("skip", !!ex.skipped);
+    chips[i].querySelector("i").textContent = !ex.skipped && hasSet(ex) && !complete(ex) ? "◐" : i + 1;
   });
   persistDraft();
 }
@@ -2698,13 +2760,12 @@ function drawExercises() {
       });
     };
 
-    // この種目に1セットでも入力があれば「済」にする
+    // 全セットに入力した種目を完了にする
     function updateDone() {
       const sets = draft.exercises[exIndex].sets;
-      const done = sets.some(s => s.reps !== "" && Number(s.reps) > 0);
       const all = sets.length > 0 && sets.every(s => s.reps !== "" && Number(s.reps) > 0);
-      card.classList.toggle("finished", done);
-      card.querySelector(".done").hidden = !done;
+      card.classList.toggle("finished", all);
+      card.querySelector(".done").hidden = !all;
       nextRow.hidden = !all;
     }
 
@@ -2783,12 +2844,25 @@ function drawExercises() {
         no.className = "no";
         no.textContent = (setIndex + 1) + ".";
         row.appendChild(no);
+        const prevSet = last && last.sets[setIndex];
+        const prior = document.createElement("span");
+        prior.className = "prior";
+        prior.textContent = t("前回") + " " + (prevSet ? formatSets([prevSet]) : "—");
+        row.appendChild(prior);
+        const controls = document.createElement("div");
+        controls.className = "set-controls";
+        const weightControl = document.createElement("div");
+        weightControl.className = "set-control";
+        const repControl = document.createElement("div");
+        repControl.className = "set-control";
+        controls.append(weightControl, repControl);
+        row.appendChild(controls);
 
         const minus = document.createElement("button");
         minus.className = "step-btn"; minus.innerHTML = icon("minus");
         minus.setAttribute("aria-label", t("重量を下げる"));
         minus.onclick = () => adjustWeight(setIndex, -1);
-        row.appendChild(minus);
+        weightControl.appendChild(minus);
 
         const wField = document.createElement("span");
         wField.className = "f w";
@@ -2800,20 +2874,20 @@ function drawExercises() {
         const wUnit = document.createElement("span");
         wUnit.className = "unit"; wUnit.textContent = "kg";
         wField.appendChild(wUnit);
-        row.appendChild(wField);
+        weightControl.appendChild(wField);
+        w.setAttribute("aria-label", t("重量"));
 
         const plus = document.createElement("button");
         plus.className = "step-btn"; plus.innerHTML = icon("plus");
         plus.setAttribute("aria-label", t("重量を上げる"));
         plus.onclick = () => adjustWeight(setIndex, 1);
-        row.appendChild(plus);
+        weightControl.appendChild(plus);
 
         const rField = document.createElement("span");
         rField.className = "f r";
         const r = document.createElement("input");
         r.type = "number"; r.inputMode = "numeric"; r.min = "0";
         // 前回の同じセットの回数を薄く出して、今日の目標にしてもらう
-        const prevSet = last && last.sets[setIndex];
         r.placeholder = prevSet ? String(prevSet.reps) : "–"; r.value = set.reps;
         r.oninput = () => {
           set.reps = r.value;
@@ -2823,7 +2897,20 @@ function drawExercises() {
         const rUnit = document.createElement("span");
         rUnit.className = "unit"; rUnit.textContent = "rep";
         rField.appendChild(rUnit);
-        row.appendChild(rField);
+        r.setAttribute("aria-label", t("レップ数"));
+        for (const direction of [-1, 1]) {
+          const button = document.createElement("button");
+          button.className = "step-btn";
+          button.innerHTML = icon(direction < 0 ? "minus" : "plus");
+          button.setAttribute("aria-label", t(direction < 0 ? "回数を減らす" : "回数を増やす"));
+          button.onclick = () => {
+            const initial = set.reps === "" ? Number(prevSet?.reps || 0) : Number(set.reps);
+            r.value = String(Math.max(0, initial + direction));
+            r.oninput();
+          };
+          repControl.appendChild(button);
+          if (direction < 0) repControl.appendChild(rField);
+        }
 
         const del = document.createElement("button");
         del.className = "del"; del.innerHTML = icon("close");
@@ -2901,6 +2988,7 @@ document.getElementById("saveBtn").onclick = () => {
 
   const logs = loadLogs();
   const isEdit = !!draft.editingId;
+  const previous = sortedLogs().find(log => log.menu === draft.menu && log.date <= draft.date && log.id !== draft.editingId);
   const savedMenu = draft.menu;
   // 保存する前に、自己ベスト（推定1RM）を更新した種目を拾っておく（初めての種目は数えない）
   const newBests = exercises.filter(ex => {
@@ -2933,7 +3021,11 @@ document.getElementById("saveBtn").onclick = () => {
       exercises: exercises
     });
   }
-  saveLogs(logs);
+  try { saveLogs(logs); }
+  catch (error) {
+    alert(t("記録を保存できませんでした。"));
+    return;
+  }
 
   const setCount = exercises.reduce((n, ex) => n + ex.sets.length, 0);
   const volume = totalVolume(exercises, draft.date);
@@ -2942,6 +3034,33 @@ document.getElementById("saveBtn").onclick = () => {
   clearPersistedDraft();    // 保存できたので「保存忘れ」の対象からも外す
   replaceNext = true;       // 保存した記録画面へは戻さない
   renderHome();
+  if (!isEdit) {
+    const dialog = document.getElementById("completionDialog");
+    document.getElementById("completionTitle").textContent = t("{m} 完了！", { m: menuName(savedMenu) });
+    const stats = document.getElementById("completionStats");
+    const priorVolume = previous ? totalVolume(previous.exercises, previous.date) : 0;
+    const change = priorVolume ? Math.round((volume / priorVolume - 1) * 100) : null;
+    const weekly = logs.filter(log => log.date >= startOfWeek() && log.date <= todayString()).length;
+    const entries = [
+      [t("実施種目"), exercises.length], [t("セット"), setCount],
+      [t("総挙上量"), volume.toLocaleString() + "kg"],
+      [t("前回比"), change === null ? "—" : (change > 0 ? "+" : "") + change + "%"],
+      [t("自己ベスト更新"), newBests.length],
+      [t("今週の目標"), weekly + " / " + WEEKLY_GOAL]
+    ];
+    stats.replaceChildren();
+    for (const [label, value] of entries) {
+      const dt = document.createElement("dt");
+      const dd = document.createElement("dd");
+      dt.textContent = label; dd.textContent = value;
+      stats.append(dt, dd);
+    }
+    const bests = document.getElementById("completionBests");
+    bests.hidden = !newBests.length;
+    bests.textContent = newBests.join(LANG === "en" ? ", " : "・");
+    dialog.showModal();
+    return;
+  }
   showToast(
     t(isEdit ? "{m} を更新しました" : "{m} を記録しました", { m: menuName(savedMenu) }),
     t("{n}種目 / {s}セット / 総挙上量 {v}kg",
@@ -3201,6 +3320,10 @@ photoDelete.onclick = () => {
 };
 
 // ===== 履歴画面 =======================================================
+let historyMode = "sessions";
+for (const button of document.querySelectorAll("#historyMode button")) {
+  button.onclick = () => { historyMode = button.dataset.mode; renderHistory(); };
+}
 let historyFilter = "all";   // "all" / "A" / "B" / "C"
 const openLogIds = new Set();   // 履歴で中身を開いている記録（最初は一番新しい1件だけ開く）
 const historyFilterEl = document.getElementById("historyFilter");
@@ -3339,6 +3462,42 @@ function renderHistory() {
   }
   document.getElementById("historyFilterRow").hidden = (allLogs.length === 0);
   document.getElementById("historyHint").hidden = (logs.length === 0);
+  for (const button of document.querySelectorAll("#historyMode button")) {
+    button.classList.toggle("on", button.dataset.mode === historyMode);
+    button.setAttribute("aria-pressed", String(button.dataset.mode === historyMode));
+  }
+  if (historyMode === "exercises") {
+    for (const id of ["monthSum", "volChart", "bwChart", "historyHint"]) document.getElementById(id).hidden = true;
+    const names = [...new Set(logs.flatMap(log => log.exercises.map(ex => ex.name)))];
+    for (const name of names) {
+      const rows = exerciseHistory(name);
+      const latest = rows[0];
+      const estimates = rows.filter(row => row.est !== null);
+      const card = document.createElement("button");
+      card.className = "card exercise-history-card";
+      const heading = document.createElement("b");
+      heading.textContent = exName(name);
+      const detail = document.createElement("span");
+      detail.textContent = t("前回") + " " + formatDate(latest.date) + " · " + formatSets(latest.sets);
+      card.append(heading, detail);
+      if (estimates.length) {
+        const best = document.createElement("span");
+        best.textContent = t("自己ベスト（推定1RM）") + " " + Math.max(...estimates.map(row => row.est)) + "kg";
+        if (estimates.length > 1) {
+          const delta = Math.round((estimates[0].est - estimates[1].est) * 10) / 10;
+          best.textContent += " · " + t("前回比") + " " + (delta > 0 ? "+" : "") + delta + "kg";
+        }
+        card.appendChild(best);
+        card.insertAdjacentHTML("beforeend", trendHTML(rows.slice(0, 8)));
+      }
+      card.onclick = () => openArtModal(findExerciseDef(name));
+      container.appendChild(card);
+    }
+    if (!names.length) container.textContent = t("まだ記録がありません。");
+    goTo({ s: "history" });
+    showScreen("history", t("履歴"));
+    return;
+  }
   const bests = bestsByLog(allLogs);
   drawMonthSummary(logs, bests);
   drawVolumeChart(logs);
@@ -3452,7 +3611,7 @@ function renderHistory() {
 
 // ===== 起動 ===========================================================
 // 更新が端末に届いたかを確認するための版数。デプロイのたびに上げる。
-const APP_VERSION = "2026-12-03.1";
+const APP_VERSION = "2026-12-22.1";
 document.getElementById("appVersion").textContent = APP_VERSION;
 
 // ===== 保存忘れの通知 ==================================================
