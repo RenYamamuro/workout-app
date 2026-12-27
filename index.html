@@ -2150,6 +2150,16 @@ document.getElementById("exportBtn").onclick = () => {
   showToast(t("書き出しました"), a.download);
 };
 
+function validBackupLog(log) {
+  if (!log || !log.id || !["string", "number"].includes(typeof log.id) ||
+      !Object.hasOwn(MENUS, log.menu) || typeof log.date !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(log.date) || !Array.isArray(log.exercises) ||
+      (log.memo != null && typeof log.memo !== "string")) return false;
+  return log.exercises.every(ex => ex && typeof ex.name === "string" &&
+    Array.isArray(ex.sets) && ex.sets.every(set => set && Number.isFinite(Number(set.reps)) && Number(set.reps) > 0 &&
+      (set.weight === null || Number.isFinite(Number(set.weight)))));
+}
+
 document.getElementById("importInput").onchange = event => {
   const file = event.target.files[0];
   event.target.value = "";   // 同じファイルを選び直せるようにする
@@ -2167,7 +2177,7 @@ document.getElementById("importInput").onchange = event => {
     const isMap = value => value && typeof value === "object" && !Array.isArray(value);
     const mapFields = ["photos", "setups", "bodyweight"];
     if (!isMap(data) ||
-        (data.logs !== undefined && !Array.isArray(data.logs)) ||
+        (data.logs !== undefined && (!Array.isArray(data.logs) || !data.logs.every(validBackupLog))) ||
         mapFields.some(key => data[key] !== undefined && !isMap(data[key])) ||
         (!Array.isArray(data.logs) && !mapFields.some(key => isMap(data[key])))) {
       alert(t("このアプリのバックアップファイルではないようです。"));
@@ -2176,38 +2186,82 @@ document.getElementById("importInput").onchange = event => {
 
     // 既にある記録はそのまま。同じidが無いものだけを足す（マージ）
     const current = loadLogs();
-    const known = new Set(current.map(l => l.id));
-    const newLogs = data.logs.filter(l => l && !known.has(l.id));
+    const known = new Set(current.map(l => String(l.id)));
+    const newLogs = [];
+    for (const log of data.logs || []) {
+      const id = String(log.id);
+      if (known.has(id)) continue;
+      known.add(id);
+      newLogs.push(log);
+    }
 
     const photos = loadPhotos();
     let newPhotos = 0;
-    for (const name in (data.photos || {})) {
-      if (!photos[name]) { photos[name] = data.photos[name]; newPhotos++; }
+    for (const [name, photo] of Object.entries(data.photos || {})) {
+      if (photos[name] || typeof photo !== "string" ||
+          !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/i.test(photo)) continue;
+      photos[name] = photo;
+      newPhotos++;
     }
 
     // 設定メモと体重の記録は、新しく書いた方を残す
-    const mergeStamped = (key, incoming) => {
-      const cur = JSON.parse(localStorage.getItem(key) || "{}");
-      for (const k in (incoming || {})) {
-        if (!cur[k] || (incoming[k].at || "") > (cur[k].at || "")) cur[k] = incoming[k];
+    const mergeStamped = (entries, incoming, valid) => {
+      let count = 0;
+      for (const [key, entry] of Object.entries(incoming || {})) {
+        if (!isMap(entry) || !valid(entry)) continue;
+        if (!entries[key] || (entry.at || "") > (entries[key].at || "")) {
+          entries[key] = entry;
+          count++;
+        }
       }
-      localStorage.setItem(key, JSON.stringify(cur));
+      return count;
     };
-    mergeStamped(SETUP_KEY, data.setups);
-    mergeStamped(BODYWEIGHT_LOG_KEY, data.bodyweight);
+    const setups = loadSetups();
+    const bodyweight = loadBodyweightLog();
+    const newSetups = mergeStamped(setups, data.setups, entry => typeof entry.text === "string");
+    const newBodyweight = mergeStamped(bodyweight, data.bodyweight,
+      entry => Number.isFinite(Number(entry.kg)) && Number(entry.kg) > 0);
 
-    if (newLogs.length === 0 && newPhotos === 0) {
+    if (!newLogs.length && !newPhotos && !newSetups && !newBodyweight) {
       alert(t("追加できる新しいデータはありませんでした。"));
       return;
     }
-    if (!confirm(t("記録 {n}件、写真 {p}枚を追加します。\n今ある記録は消えません。よろしいですか？",
-                   { n: newLogs.length, p: newPhotos }))) return;
+    const summary = t("記録 {n}件 / 写真 {p}枚 / 設定メモ {s}件 / 体重 {b}件",
+                      { n: newLogs.length, p: newPhotos, s: newSetups, b: newBodyweight });
+    if (!confirm(t("次のデータを読み込みますか？") + "\n" + summary)) return;
 
-    saveLogs(current.concat(newLogs));
-    savePhotos(photos);
+    const changes = [];
+    if (newLogs.length) changes.push([STORAGE_KEY, JSON.stringify(current.concat(newLogs))]);
+    if (newPhotos) changes.push([PHOTO_KEY, JSON.stringify(photos)]);
+    if (newSetups) changes.push([SETUP_KEY, JSON.stringify(setups)]);
+    if (newBodyweight) {
+      changes.push([BODYWEIGHT_LOG_KEY, JSON.stringify(bodyweight)]);
+      const latest = Object.keys(bodyweight).sort().pop();
+      if (latest && Number(bodyweight[latest]?.kg) > 0) {
+        changes.push([BODYWEIGHT_KEY, String(bodyweight[latest].kg)]);
+      }
+    }
+
+    const saved = [];
+    try {
+      for (const [key, value] of changes) {
+        const previous = localStorage.getItem(key);
+        localStorage.setItem(key, value);
+        saved.push([key, previous]);
+      }
+    } catch (e) {
+      for (const [key, previous] of saved.reverse()) {
+        if (previous === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, previous);
+      }
+      alert(t("バックアップを保存できませんでした。"));
+      return;
+    }
+    bodyweightInput.value = loadBodyweight();
     renderHome();
     updateDataCard();
-    showToast(t("読み込みました"), t("記録 {n}件 / 写真 {p}枚を追加", { n: newLogs.length, p: newPhotos }));
+    showToast(t("読み込みました"), summary);
+    if (window.cloudSync) window.cloudSync();
   };
   reader.readAsText(file);
 };
