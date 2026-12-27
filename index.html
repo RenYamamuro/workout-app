@@ -428,27 +428,27 @@ body:not([data-screen="workout"]) .wo-bar { display: none; }
 
 /* 筋肉マップ：効く筋肉を赤、補助を薄い赤で塗る（グラデーションで立体感を出す） */
 :root {
-  --m1-a: #ff8176; --m1-b: #e8392e; --m1-c: #a81c16;
-  --m2-a: #ffd0ca; --m2-b: #f7a198; --m2-c: #e07a6f;
-  --m3-a: #ffa69d; --m3-b: #f26a5f; --m3-c: #cc4a40;
-  --m0-a: color-mix(in srgb, var(--ink-3) 20%, var(--panel));
-  --m0-c: color-mix(in srgb, var(--ink-3) 36%, var(--panel));
-  --mb: color-mix(in srgb, var(--ink-3) 22%, var(--panel));
+  --m1-a: #ff6a5d; --m1-b: #ec4439; --m1-c: #c82c32;
+  --m2-a: #ffc2ba; --m2-b: #f7a198; --m2-c: #ee867d;
+  --m3-a: #ff958a; --m3-b: #f26a5f; --m3-c: #df504b;
+  --m0-a: #e0e4eb; --m0-b: #c5cbd5; --m0-c: #a7afbc;
 }
 :root[data-theme="dark"] {
-  --m1-a: #ff7d72; --m1-b: #e5483c; --m1-c: #a8261f;
-  --m2-a: #9a5650; --m2-b: #7e403b; --m2-c: #5f2f2b; --m3-a: #d06a61; --m3-b: #b44c43; --m3-c: #86342d;
-  --m0-a: #6a6a71; --m0-c: #4c4c52; --mb: #55555b;
+  --m1-a: #ff786a; --m1-b: #f04f45; --m1-c: #c5343a;
+  --m2-a: #b66d66; --m2-b: #96534e; --m2-c: #693733; --m3-a: #d06a61; --m3-b: #b44c43; --m3-c: #86342d;
+  --m0-a: #818897; --m0-b: #656c7a; --m0-c: #515865;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --m1-a: #ff7d72; --m1-b: #e5483c; --m1-c: #a8261f;
-    --m2-a: #9a5650; --m2-b: #7e403b; --m2-c: #5f2f2b; --m3-a: #d06a61; --m3-b: #b44c43; --m3-c: #86342d;
-    --m0-a: #6a6a71; --m0-c: #4c4c52; --mb: #55555b;
+    --m1-a: #ff786a; --m1-b: #f04f45; --m1-c: #c5343a;
+    --m2-a: #b66d66; --m2-b: #96534e; --m2-c: #693733; --m3-a: #d06a61; --m3-b: #b44c43; --m3-c: #86342d;
+    --m0-a: #818897; --m0-b: #656c7a; --m0-c: #515865;
   }
 }
-.mm path, .mm circle, .mm rect { stroke: var(--panel); stroke-width: .8; stroke-linejoin: round; }
-.mm .b  { fill: var(--mb); }
+.mm path { stroke: var(--panel); stroke-width: .4; stroke-linejoin: round; }
+.mm .m0 path { stroke: color-mix(in srgb, var(--panel) 50%, transparent); }
+.mm .b { fill: url(#mg-0); }
+.mm .b path { stroke: none; }
 .mm .m0 { fill: url(#mg-0); }
 .mm .m1 { fill: url(#mg-1); }
 .mm .m2 { fill: url(#mg-2); }
@@ -456,9 +456,9 @@ body:not([data-screen="workout"]) .wo-bar { display: none; }
 /* ホームの「今週の部位」 */
 .week-map { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s2); }
 .week-map .views { display: flex; flex: none; }
-.week-map .views svg { width: 84px; height: 117px; display: block; }
+.week-map .views svg { width: clamp(70px, 22vw, 94px); height: auto; display: block; }
 .week-map .views g[data-k] { cursor: pointer; }
-.week-map .views g.sel path { stroke: var(--ink); stroke-width: 1.2; }
+.week-map .views g.sel path { stroke: var(--accent); stroke-width: 1.35; }
 .week-map .info { flex: 1; min-width: 0; font-size: var(--t-sm); color: var(--ink-2); line-height: 1.6; }
 .week-map .info b { color: var(--ink); font-size: var(--t-md); }
 .heat-legend { display: flex; align-items: center; gap: 4px; margin-top: var(--s2); font-size: var(--t-xs); color: var(--ink-3); }
@@ -471,7 +471,7 @@ body:not([data-screen="workout"]) .wo-bar { display: none; }
 .muscle-box { display: flex; flex-direction: column; align-items: stretch; gap: var(--s3); margin: var(--s2) 0 var(--s4); padding: var(--s3) var(--s4);
   background: var(--fill); border-radius: var(--r-lg); }
 .muscle-box .views { display: flex; justify-content: center; gap: var(--s5); flex: none; }
-.muscle-box .views svg { width: 78px; height: 108px; display: block; }
+.muscle-box .views svg { width: min(34%, 94px); height: auto; display: block; }
 .muscle-box .legend { display: grid; gap: 4px; font-size: var(--t-sm); color: var(--ink-2); line-height: 1.5; min-width: 0; }
 .muscle-box .legend > div { display: flex; align-items: baseline; gap: var(--s2); }
 .muscle-box .legend > div > b { flex: none; min-width: 3.6em; white-space: nowrap; }
@@ -736,10 +736,26 @@ input.bw-input { width: 96px; text-align: right; font-variant-numeric: tabular-n
 <!-- 筋肉マップ用のグラデーション（display:none にすると参照できないので、大きさ0で置く） -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
-    <linearGradient id="mg-0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--m0-a)"/><stop offset="1" style="stop-color:var(--m0-c)"/></linearGradient>
-    <linearGradient id="mg-1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--m1-a)"/><stop offset=".55" style="stop-color:var(--m1-b)"/><stop offset="1" style="stop-color:var(--m1-c)"/></linearGradient>
-    <linearGradient id="mg-2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--m2-a)"/><stop offset=".55" style="stop-color:var(--m2-b)"/><stop offset="1" style="stop-color:var(--m2-c)"/></linearGradient>
-    <linearGradient id="mg-3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--m3-a)"/><stop offset=".55" style="stop-color:var(--m3-b)"/><stop offset="1" style="stop-color:var(--m3-c)"/></linearGradient>
+    <radialGradient id="mg-0" cx="32%" cy="24%" r="90%">
+      <stop offset="0" style="stop-color:var(--m0-a)"/>
+      <stop offset=".58" style="stop-color:var(--m0-b)"/>
+      <stop offset="1" style="stop-color:var(--m0-c)"/>
+    </radialGradient>
+    <radialGradient id="mg-1" cx="32%" cy="24%" r="90%">
+      <stop offset="0" style="stop-color:var(--m1-a)"/>
+      <stop offset=".58" style="stop-color:var(--m1-b)"/>
+      <stop offset="1" style="stop-color:var(--m1-c)"/>
+    </radialGradient>
+    <radialGradient id="mg-2" cx="32%" cy="24%" r="90%">
+      <stop offset="0" style="stop-color:var(--m2-a)"/>
+      <stop offset=".58" style="stop-color:var(--m2-b)"/>
+      <stop offset="1" style="stop-color:var(--m2-c)"/>
+    </radialGradient>
+    <radialGradient id="mg-3" cx="32%" cy="24%" r="90%">
+      <stop offset="0" style="stop-color:var(--m3-a)"/>
+      <stop offset=".58" style="stop-color:var(--m3-b)"/>
+      <stop offset="1" style="stop-color:var(--m3-c)"/>
+    </radialGradient>
   </defs>
 </svg>
 
@@ -1395,39 +1411,36 @@ const MUSCLE_NAMES = {
   lowerback: "脊柱起立筋", glutes: "大臀筋", hamstrings: "ハムストリングス",
   midback: "僧帽筋中部・菱形筋", abductors: "中臀筋"
 };
-const BODY_BASE = [
-  "M37 20 L50 17 L50 57 L39 57 L38 38 Z",
-  "M37 21 L30 23 L26 32 L24 45 L22 60 L23 66 L29 66 L30 58 L33 45 L36 33 L38 28 Z",
-  "M37 55 L50 55 L49.5 80 L47.5 97 L40.5 97 L39 80 Z"
-];
-const ARM_UPPER = "M28.5 33 Q33 35 37.5 33 L36 44 Q32 46 29 44.5 Z";
+// 首・手・足を含むシルエットに、左右の筋肉を重ねる。
+const BODY_BASE = "M50 12 L45 12 Q45 18 39 19 Q29 20 26 25 L22 42 Q19 49 19 56 Q16 63 20 65 Q25 66 26 57 L33 42 L36 33 Q39 43 36 54 Q33 66 38 79 Q36 83 41 94 Q37 99 41 99 L47 99 Q49 99 48 94 L48 80 L50 64 Z";
+const ARM_UPPER = "M25 32 Q29 35 34 34 Q34 40 31 45 Q27 46 23 43 Q22 37 25 32 Z";
 const MUSCLE_PATHS = {
   front: {
-    traps: "M50 17.5 L43.5 19 Q40 20.5 38 21.5 L41 23.2 Q45 22.5 50 22.8 Z",
-    "delt-front": "M40 23.5 Q36 20.5 33 22.5 L33 30 Q36 33 39.5 31 Q38.5 27 40 23.5 Z",
-    "delt-side": "M32.5 22.7 Q29 22.5 27.5 26 Q26.5 30 28 32 Q30.5 33 33 31 Z",
-    chest: "M50 24 Q44 22 40.5 24.5 Q37.5 30 38.5 35.5 Q43.5 40 50 37 Z",
+    traps: "M50 17 Q45 17 40 20 L42 22 Q46 21 50 22 Z",
+    "delt-front": "M41 22 Q36 19 32 22 Q29 28 35 33 Q36 26 41 22 Z",
+    "delt-side": "M32 22 Q23 23 24 32 Q26 35 32 33 Q29 28 32 22 Z",
+    chest: "M50 23 Q44 21 40 24 Q36 28 36 34 Q42 38 50 36 Z",
     biceps: ARM_UPPER,
-    forearm: "M29 45.5 Q32.5 47 36 45.5 L33.5 62 Q30 63.5 27.5 62 Z",
-    abs: "M50 38.5 L44.5 38.5 L44.5 52.5 Q47 55 50 55 Z",
-    obliques: "M43.5 38.5 L39 36.5 Q37.5 44 39 52 Q41 54 43.5 52.5 Z",
-    quads: "M37.5 57 L47.8 57 Q48 68 46.8 78 Q42.5 81 39 79 Q36.5 68 37.5 57 Z",
-    adductors: "M48.6 58 L50 58 L50 70 L47.6 76 Q47.2 67 48.6 58 Z",
-    calves: "M39.5 82 Q43 83.5 46.5 82 L45.5 96 L41 96 Z"
+    forearm: "M23 44 Q27 47 31 46 Q30 52 26 57 Q23 58 19 56 Q19 49 23 44 Z",
+    abs: "M50 37 Q46 38 43 38 L43 51 Q45 54 50 55 Z",
+    obliques: "M36 35 Q39 38 43 38 L43 51 Q40 53 37 51 Q39 44 36 35 Z",
+    quads: "M36 54 Q40 52 46 57 Q47 67 44 77 Q41 81 38 78 Q34 65 36 54 Z",
+    adductors: "M46 57 L50 60 Q49 71 47 76 L44 77 Q47 65 46 57 Z",
+    calves: "M38 81 Q42 83 47 80 L46 93 Q43 95 41 93 Q38 85 38 81 Z"
   },
   back: {
-    traps: "M50 16 Q44 18.5 38 21.5 Q39 24 41.5 25.5 L50 28.5 Z",
-    midback: "M41.5 25.5 L50 28.5 L50 40 L45 34 Q42.5 30 41.5 25.5 Z",
-    "delt-rear": "M38 22 Q35 20.5 33 22.5 L33 30 Q36 33 38.5 31 Q39 27 38 22 Z",
-    "delt-side": "M32.5 22.7 Q29 22.5 27.5 26 Q26.5 30 28 32 Q30.5 33 33 31 Z",
+    traps: "M50 16 Q45 17 38 20 Q39 25 43 27 L50 30 Z",
+    midback: "M43 27 L50 30 L50 40 Q44 36 41 33 Z",
+    "delt-rear": "M38 20 Q34 20 31 22 Q28 28 35 33 Q40 30 41 25 Z",
+    "delt-side": "M31 22 Q23 23 24 32 Q26 35 32 33 Q28 28 31 22 Z",
     triceps: ARM_UPPER,
-    forearm: "M29 45.5 Q32.5 47 36 45.5 L33.5 62 Q30 63.5 27.5 62 Z",
-    lats: "M38.5 31.5 Q44 34 50 39 L50 43 L43.2 45 Q42.8 49 40.5 49.5 Q37.5 41 38.5 31.5 Z",
-    lowerback: "M50 44 L43.5 46 L43.5 55 L50 55 Z",
-    glutes: "M37.5 55.5 L50 55.5 L50 66 Q43 69.5 38 65.5 Q36.5 61 37.5 55.5 Z",
-    abductors: "M37.5 55.5 L44 55.5 L44 65 Q39.5 66.5 37.2 62 Q36.6 58.5 37.5 55.5 Z",
-    hamstrings: "M37.8 67 Q43.5 71 50 67.5 L50 76 L47.3 79.5 Q43 81.5 39.2 79.5 Q36.8 73 37.8 67 Z",
-    calves: "M39 82 Q43 83.5 47 82 L46 96 L41 96 Z"
+    forearm: "M23 44 Q27 47 31 46 Q30 52 26 57 Q23 58 19 56 Q19 49 23 44 Z",
+    lats: "M36 33 Q39 31 41 33 Q45 37 50 40 L50 44 Q44 45 41 51 Q36 44 36 33 Z",
+    lowerback: "M50 44 Q44 45 41 51 L43 54 L50 56 Z",
+    glutes: "M42 53 Q46 54 50 56 L50 65 Q45 69 38 65 Q41 61 42 53 Z",
+    abductors: "M36 52 Q39 51 42 53 Q41 61 38 65 Q33 61 36 52 Z",
+    hamstrings: "M36 65 Q42 69 49 67 L47 76 Q43 82 38 78 Q36 73 36 65 Z",
+    calves: "M38 81 Q42 83 47 80 Q48 87 45 93 L41 93 Q37 87 38 81 Z"
   }
 };
 // p: 主に効く / s: 補助的に効く
@@ -1466,16 +1479,17 @@ function mirrorPath(d) {
 function muscleSVG(view, info) {
   const both = d => '<path d="' + d + '"/><path d="' + mirrorPath(d) + '"/>';
   const wrap = (cls, d, key) => '<g class="' + cls + '" data-k="' + key + '">' + both(d) + '</g>';
-  let out = '<svg class="mm" viewBox="14 0 72 100" aria-hidden="true">';
-  out += '<g class="b"><circle cx="50" cy="9" r="6.2"/><rect x="46" y="13" width="8" height="7" rx="2"/>' +
-         BODY_BASE.map(both).join("") + '</g>';
+  let out = '<svg class="mm" viewBox="14 0 72 100" width="72" height="100" aria-hidden="true">';
+  out += '<g transform="translate(5 0) scale(.9 1)">';
+  out += '<g class="b">' + both(BODY_BASE) +
+         '<path d="M42.5 8 Q42.5 1 50 1 Q57.5 1 57.5 8 Q56.5 16 50 16 Q43.5 16 42.5 8 Z"/></g>';
   const paths = MUSCLE_PATHS[view];
   for (const key in paths) {
     const state = typeof info === "function" ? info(key)
       : info.p.includes(key) ? "m1" : info.s.includes(key) ? "m2" : "m0";
     out += wrap(state, paths[key], key);
   }
-  return out + '</svg>';
+  return out + '</g></svg>';
 }
 function artHTML(name, photos) {
   const photo = photos[name];
@@ -2026,7 +2040,11 @@ function bindWeekMap(box, weekLogs) {
     g.onclick = () => {
       const k = g.dataset.k;
       box.querySelectorAll(".week-map g.sel").forEach(x => x.classList.remove("sel"));
-      box.querySelectorAll('.week-map g[data-k="' + k + '"]').forEach(x => x.classList.add("sel"));
+      box.querySelectorAll('.week-map g[data-k="' + k + '"]').forEach(x => {
+        x.classList.add("sel");
+        // 隣の筋肉に選択枠が隠れないように手前に描く。
+        x.parentNode.appendChild(x);
+      });
       const n = sets[k] || 0;
       info.innerHTML = '<b>' + t(MUSCLE_NAMES[k]) + '</b><br>' +
         t("{n}セット（目安 {a}〜{b}）", { n: Math.round(n * 10) / 10, a: SET_TARGET[0], b: SET_TARGET[1] }) +
