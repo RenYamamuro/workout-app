@@ -543,8 +543,20 @@ body:not([data-screen="workout"]) .wo-bar { display: none; }
 .set .step-btn { flex: none; width: 44px; height: 44px; margin: 0 -4px; color: var(--accent); display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-pill); }
 .set .del { flex: none; width: 44px; height: 44px; margin: 0 -10px 0 -4px; color: var(--ink-3); display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-pill); }
 .set { display: grid; grid-template-columns: 22px minmax(0,1fr) 44px; gap: 2px 4px; padding-block: 8px; }
-.set .no { grid-column: 1; grid-row: 1; align-self: start; padding-top: 4px; }
-.set .prior { grid-column: 2; grid-row: 1; color: var(--ink-3); font-size: var(--t-sm); }
+.set.next-set { background: var(--accent-wash); }
+.set .no { grid-column: 1; grid-row: 1; }
+.set.next-set .no { color: var(--accent); font-weight: 700; }
+.set .prior {
+  grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: var(--s1);
+  color: var(--ink-3); font-size: var(--t-sm);
+}
+.set .prior span { overflow-wrap: anywhere; }
+.set .use-reps {
+  margin-left: auto; min-height: 44px; padding: 0 var(--s2); border-radius: var(--r-sm);
+  background: var(--accent-wash); color: var(--accent); font-weight: 600;
+}
+.set .set-check { margin-left: auto; color: var(--good); }
+.set .set-check svg { display: block; width: 20px; height: 20px; }
 .set .del { grid-column: 3; grid-row: 1; margin: 0; }
 .set .set-controls { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
 .set .set-control { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; align-items: center; }
@@ -555,6 +567,9 @@ body:not([data-screen="workout"]) .wo-bar { display: none; }
 .set .set-control input::-webkit-inner-spin-button, .set .set-control input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .set .set-control input { appearance: textfield; }
 @media (max-width: 350px) {
+  .set { padding-inline: var(--s2); }
+  .set .prior { font-size: var(--t-xs); }
+  .set .use-reps { padding-inline: 6px; }
   .set .set-controls { grid-template-columns: 1fr; gap: 2px; }
   .set .set-control { grid-template-columns: 44px minmax(0,1fr) 44px; }
   .set .set-control .f { display: flex; }
@@ -808,7 +823,7 @@ input.bw-input { width: 96px; text-align: right; font-variant-numeric: tabular-n
       <textarea id="memoInput" placeholder="例）脚に筋肉痛が残っていたので軽め"></textarea>
     </div>
     <div class="save-bar">
-      <button class="primary" id="saveBtn">この内容で保存</button>
+      <button class="primary" id="saveBtn">0セットを保存</button>
     </div>
   </section>
 
@@ -1006,7 +1021,9 @@ const EN = {
   "PUSH → PULL → LEG の順に、行く日に次のメニューを実施します。": "Rotate PUSH → PULL → LEG — do the next one each time you train.",
   "実施日": "Date", "メモ（体調・筋肉痛・気づいたことなど）": "Notes (how you felt, soreness, anything else)",
   "例）脚に筋肉痛が残っていたので軽め": "e.g. Legs still sore, went lighter",
-  "この内容で保存": "Save workout", "この内容で更新": "Update workout",
+  "{r}回で記録": "Log {r} reps",
+  "{n}セットを保存": v => "Save " + plural(v.n, "set", "sets"),
+  "{n}セットを更新": v => "Update " + plural(v.n, "set", "sets"),
   "クラウド同期": "Cloud sync", "アカウント": "Account", "Googleでログイン": "Sign in with Google",
   "今すぐ同期": "Sync now", "ログアウト": "Sign out",
   "外観": "Appearance", "表示テーマ": "Theme", "自動": "Auto", "ライト": "Light", "ダーク": "Dark", "言語": "Language",
@@ -2419,7 +2436,6 @@ function renderWorkout(menuId, editLog) {
     const memo = document.getElementById("memoInput");
     memo.value = draft.memo;
     memo.oninput = e => { draft.memo = e.target.value; persistDraft(); };
-    document.getElementById("saveBtn").textContent = t(draft.editingId ? "この内容で更新" : "この内容で保存");
     excludeLogId = editLog ? editLog.id : null;
     drawPrevMemo();
     drawExercises();
@@ -2467,7 +2483,6 @@ function renderWorkout(menuId, editLog) {
   const memoInput = document.getElementById("memoInput");
   memoInput.value = draft.memo;
   memoInput.oninput = e => { draft.memo = e.target.value; persistDraft(); };
-  document.getElementById("saveBtn").textContent = t(editLog ? "この内容で更新" : "この内容で保存");
 
   drawPrevMemo();
   drawExercises();
@@ -2486,16 +2501,22 @@ function drawPrevMemo() {
   box.querySelector("p").textContent = prev.memo.trim();
 }
 
+function hasReps(set) {
+  return Number(set.reps) > 0;
+}
+
 // ヘッダーのタイトルに進捗を出す（メニューC 3/7 のように。編集中は先頭に明記する）。
 // 今日は飛ばした種目は、分母から外す
 function updateProgress() {
   if (!draft) return;
-  const hasSet = ex => ex.sets.some(s => s.reps !== "" && Number(s.reps) > 0);
+  const hasSet = ex => ex.sets.some(hasReps);
   const active = draft.exercises.filter(ex => !ex.skipped);
-  const complete = ex => ex.sets.length > 0 && ex.sets.every(s => Number(s.reps) > 0);
+  const complete = ex => ex.sets.length > 0 && ex.sets.every(hasReps);
   const done = active.filter(complete).length;
   const totalSets = active.reduce((n, ex) => n + ex.sets.length, 0);
-  const doneSets = active.reduce((n, ex) => n + ex.sets.filter(s => Number(s.reps) > 0).length, 0);
+  const doneSets = active.reduce((n, ex) => n + ex.sets.filter(hasReps).length, 0);
+  document.getElementById("saveBtn").textContent =
+    t(draft.editingId ? "{n}セットを更新" : "{n}セットを保存", { n: doneSets });
   const prefix = draft.editingId ? t("編集：") : "";
   titleEl.innerHTML = prefix + menuName(draft.menu) +
     '<span class="count">' + done + " / " + active.length + "</span>";
@@ -2662,7 +2683,7 @@ function drawExercises() {
     const summary = info.querySelector(".ex-summary");
     function summaryText() {
       const filled = draft.exercises[exIndex].sets
-        .filter(s => s.reps !== "" && Number(s.reps) > 0)
+        .filter(hasReps)
         .map(s => ({ weight: s.weight === "" ? null : Number(s.weight), reps: Number(s.reps) }));
       return filled.length ? formatSets(filled) : "";
     }
@@ -2691,7 +2712,7 @@ function drawExercises() {
     // 全セットに入力した種目を完了にする
     function updateDone() {
       const sets = draft.exercises[exIndex].sets;
-      const all = sets.length > 0 && sets.every(s => s.reps !== "" && Number(s.reps) > 0);
+      const all = sets.length > 0 && sets.every(hasReps);
       card.classList.toggle("finished", all);
       card.querySelector(".done").hidden = !all;
       nextRow.hidden = !all;
@@ -2733,7 +2754,7 @@ function drawExercises() {
     // 目標レップを全セット達成できたら増量をすすめる
     function updateHint() {
       const { sets: targetSets, repMax } = parseTarget(def.target);
-      const done = draft.exercises[exIndex].sets.filter(s => s.reps !== "" && Number(s.reps) > 0);
+      const done = draft.exercises[exIndex].sets.filter(hasReps);
       const cleared = done.length >= targetSets && done.every(s => Number(s.reps) >= repMax);
       hint.hidden = !cleared;
       if (cleared) hint.textContent = def.bw
@@ -2762,6 +2783,20 @@ function drawExercises() {
       updateProgress();
     }
 
+    // 種目ごとに、最初の未入力セットを強調する
+    function updateSetRows() {
+      const sets = draft.exercises[exIndex].sets;
+      const next = sets.findIndex(set => !hasReps(set));
+      sets.forEach((set, i) => {
+        const row = setsBox.children[i];
+        const done = hasReps(set);
+        row.classList.toggle("next-set", i === next);
+        row.querySelector(".set-check").hidden = !done;
+        const useReps = row.querySelector(".use-reps");
+        if (useReps) useReps.hidden = done;
+      });
+    }
+
     function drawSets() {
       setsBox.innerHTML = "";
       draft.exercises[exIndex].sets.forEach((set, setIndex) => {
@@ -2773,9 +2808,17 @@ function drawExercises() {
         no.textContent = (setIndex + 1) + ".";
         row.appendChild(no);
         const prevSet = last && last.sets[setIndex];
-        const prior = document.createElement("span");
+        const prior = document.createElement("div");
         prior.className = "prior";
-        prior.textContent = t("前回") + " " + (prevSet ? formatSets([prevSet]) : "—");
+        const previous = document.createElement("span");
+        previous.textContent = t("前回") + " " + (prevSet ? formatSets([prevSet]) : "—");
+        prior.appendChild(previous);
+        const check = document.createElement("span");
+        check.className = "set-check";
+        check.setAttribute("role", "img");
+        check.setAttribute("aria-label", t("完了"));
+        check.innerHTML = icon("check");
+        prior.appendChild(check);
         row.appendChild(prior);
         const controls = document.createElement("div");
         controls.className = "set-controls";
@@ -2819,8 +2862,19 @@ function drawExercises() {
         r.placeholder = prevSet ? String(prevSet.reps) : "–"; r.value = set.reps;
         r.oninput = () => {
           set.reps = r.value;
+          updateSetRows();
           updateHint(); updateEstimate(); updateDone(); updateProgress();
         };
+        if (prevSet && hasReps(prevSet)) {
+          const useReps = document.createElement("button");
+          useReps.className = "use-reps";
+          useReps.textContent = t("{r}回で記録", { r: prevSet.reps });
+          useReps.onclick = () => {
+            r.value = String(prevSet.reps);
+            r.oninput();
+          };
+          prior.appendChild(useReps);
+        }
         rField.appendChild(r);
         const rUnit = document.createElement("span");
         rUnit.className = "unit"; rUnit.textContent = "rep";
@@ -2880,6 +2934,7 @@ function drawExercises() {
       footer.appendChild(pick);
 
       setsBox.appendChild(footer);
+      updateSetRows();
     }
 
     drawSets();
@@ -2901,7 +2956,7 @@ document.getElementById("saveBtn").onclick = () => {
     .map(ex => ({
       name: ex.name,
       sets: ex.sets
-        .filter(s => s.reps !== "" && Number(s.reps) > 0)
+        .filter(hasReps)
         .map(s => ({
           weight: s.weight === "" ? null : Number(s.weight),
           reps: Number(s.reps)
