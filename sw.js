@@ -1,9 +1,10 @@
 // オフラインでも開けるようにするための Service Worker。
 // ネットワーク優先（online なら常に最新を取りに行く）＋ 失敗したらキャッシュを返す。
 // この順番にしておくと、アプリを更新したときに古い画面が居座らない。
-const CACHE = "workout-cache-v1";
+const CACHE = "workout-cache-v3";
 const ASSETS = ["./", "./index.html", "./firebase-sync.js", "./manifest.json",
                 "./fonts/nunito-latin.woff2", "./fonts/mplus.css",
+                "./icons/exercises/push.png", "./icons/exercises/pull.png", "./icons/exercises/leg.png",
                 "./icons/icon-192-v4.png", "./icons/icon-512-v4.png"];
 
 self.addEventListener("install", event => {

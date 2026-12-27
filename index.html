@@ -415,13 +415,16 @@ body:not([data-screen="workout"]) .wo-bar { display: none; }
 .ex-info { flex: 1; min-width: 0; }
 .illust {
   width: 56px; height: 56px; flex: none; padding: 0; overflow: hidden; cursor: pointer;
-  border-radius: var(--r-md); background: var(--fill); display: grid; place-items: center;
+  border-radius: var(--r-md); background: transparent; display: grid; place-items: center;
 }
 .illust svg { width: 100%; height: 100%; display: block; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .illust img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.illust .s { stroke: var(--ink-3); stroke-width: 3; }
-.illust .p { stroke: var(--ink); stroke-width: 3; }
-.illust .m { stroke: var(--accent); stroke-width: 4; }
+.illust .pose {
+  width: 100%; height: 100%;
+  background-size: 300% 300%;
+  background-repeat: no-repeat;
+}
+.illust .fallback { background: var(--fill); stroke: var(--accent); stroke-width: 6; }
 
 /* 筋肉マップ：効く筋肉を赤、補助を薄い赤で塗る（グラデーションで立体感を出す） */
 :root {
@@ -465,7 +468,6 @@ body:not([data-screen="workout"]) .wo-bar { display: none; }
 .goal .track { fill: none; stroke: var(--fill); stroke-width: 7; }
 .goal .bar { fill: none; stroke: var(--accent-btn); stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset .6s var(--ease); }
 .goal.done .bar { stroke: var(--good); }
-.illust.mmap { background: var(--fill); }
 .muscle-box { display: flex; flex-direction: column; align-items: stretch; gap: var(--s3); margin: var(--s2) 0 var(--s4); padding: var(--s3) var(--s4);
   background: var(--fill); border-radius: var(--r-lg); }
 .muscle-box .views { display: flex; justify-content: center; gap: var(--s5); flex: none; }
@@ -670,10 +672,11 @@ input.bw-input { width: 96px; text-align: right; font-variant-numeric: tabular-n
 .modal-head b { grid-column: 2; text-align: center; font-size: var(--t-md); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sh-close { grid-column: 3; width: 44px; height: 44px; border-radius: 50%; background: var(--fill); color: var(--ink-2); display: grid; place-items: center; }
 .sh-close svg { width: 14px; height: 14px; }
-.modal-top { display: flex; gap: var(--s3); align-items: flex-start; }
+.modal-top { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: flex-start; }
 .modal-top .muted { margin: 0; flex: 1; font-size: var(--t-md); }
 .illust.big { width: 96px; height: 96px; margin: 0; border-radius: var(--r-lg); }
 .illust.big.zoom { width: 100%; height: auto; aspect-ratio: 1 / 1; }
+.illust.big.zoom + .muted { flex-basis: 100%; }
 .hist { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--line); }
 .hist h4 { margin: 0 0 var(--s1); font-size: var(--t-sm); font-weight: 500; color: var(--ink-3); }
 .hist-row { display: flex; gap: var(--s2); align-items: baseline; padding: var(--s2) 0; border-bottom: 1px solid var(--line); font-size: var(--t-md); font-variant-numeric: tabular-nums; }
@@ -1043,9 +1046,11 @@ const EN = {
   "読み込めませんでした。書き出したJSONファイルを選んでください。": "Couldn't read that file. Choose a JSON file exported from this app.",
   "このアプリのバックアップファイルではないようです。": "This doesn't look like a backup from this app.",
   "追加できる新しいデータはありませんでした。": "There was no new data to add.",
-  "記録 {n}件、写真 {p}枚を追加します。\n今ある記録は消えません。よろしいですか？":
-    v => "Add " + plural(v.n, "workout", "workouts") + " and " + plural(v.p, "photo", "photos") + "?\nExisting workouts are kept.",
-  "記録 {n}件 / 写真 {p}枚を追加": v => "Added " + plural(v.n, "workout", "workouts") + " / " + plural(v.p, "photo", "photos"),
+  "次のデータを読み込みますか？": "Import the following data?",
+  "記録 {n}件 / 写真 {p}枚 / 設定メモ {s}件 / 体重 {b}件":
+    v => [plural(v.n, "workout", "workouts"), plural(v.p, "photo", "photos"),
+          plural(v.s, "setup note", "setup notes"), plural(v.b, "weight entry", "weight entries")].join(" / "),
+  "バックアップを保存できませんでした。": "Couldn't save the backup data.",
   "保存容量がいっぱいです。使っていない種目の写真を削除してください。": "Storage is full. Delete photos you no longer need.",
 
   // 記録画面
@@ -1245,181 +1250,25 @@ const MENU_ORDER = ["A", "B", "C"];
 const CHEVRON = '<svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" ' +
                 'stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 7 7l-5.5 5.5"/></svg>';
 
-// ===== 種目の図解（SVG） ==============================================
-// s = マシンの骨格 / p = 人 / m = 動く部分・負荷（色つき）
-const SVG_OPEN = '<svg viewBox="0 0 100 100" aria-hidden="true">';
+// ===== 種目の図解 ======================================================
+// 各画像は3×3。左上から横に並ぶ順に、種目名を対応させる。
 const ART = {
-  "スミスマシンベンチプレス":
-    '<path class="s" d="M18 8v82M82 8v82M10 90h80"/>' +
-    '<path class="s" d="M28 72h48M36 72v18M68 72v18"/>' +
-    '<circle class="p" cx="70" cy="64" r="5"/>' +
-    '<path class="p" d="M65 68H42l-10 12M54 68l-2-16"/>' +
-    '<path class="m" d="M10 48h80M22 40v16M78 40v16"/>',
-
-  "アイソラテラルショルダープレス":
-    '<path class="s" d="M30 22v68M16 90h62"/>' +
-    '<path class="s" d="M52 46v32M52 78h22M74 78v10"/>' +
-    '<circle class="p" cx="58" cy="40" r="5"/>' +
-    '<path class="p" d="M58 46v28M58 74l16 4M57 52L45 34"/>' +
-    '<path class="m" d="M36 30h14M43 24v12"/>',
-
-  "チェストプレス":
-    '<path class="s" d="M30 20v70M16 90h62"/>' +
-    '<path class="s" d="M54 44v34M54 78h22M76 78v10"/>' +
-    '<circle class="p" cx="60" cy="36" r="5"/>' +
-    '<path class="p" d="M60 42v32M60 74l16 4M59 52L46 52"/>' +
-    '<path class="m" d="M40 42v20M30 52h16"/>',
-
-  "アシストディップ":
-    '<path class="s" d="M22 14v76M12 90h58"/>' +
-    '<path class="m" d="M8 40h14v30H8zM8 50h14M8 60h14"/>' +
-    '<path class="m" d="M40 46h24"/>' +
-    '<circle class="p" cx="52" cy="14" r="5"/>' +
-    '<path class="p" d="M52 20v30M52 28l6 8l-6 10M52 50l10 10l-6 11"/>' +
-    '<path class="m" d="M52 66h26"/>',
-
-  "リアデルトフライ":
-    '<path class="s" d="M42 46h16v26H42zM50 72v16M36 90h28"/>' +
-    '<circle class="p" cx="50" cy="30" r="5"/>' +
-    '<path class="p" d="M50 36v10M50 40H28M50 40h22"/>' +
-    '<path class="m" d="M26 32v16M72 32v16M46 44h8"/>',
-
-  "ペクトラルフライ":
-    '<path class="s" d="M30 18v72M16 90h60"/>' +
-    '<path class="s" d="M54 44v34M54 78h20M74 78v10"/>' +
-    '<circle class="p" cx="60" cy="38" r="5"/>' +
-    '<path class="p" d="M60 44v30M60 74l14 4M59 50L46 46"/>' +
-    '<path class="m" d="M30 28v18M30 46h16M46 40v12"/>',
-
-  "レッグエクステンション":
-    '<path class="s" d="M26 30v60M14 90h72"/>' +
-    '<path class="s" d="M50 42v32M50 74h22M72 74v14"/>' +
-    '<circle class="p" cx="56" cy="36" r="5"/>' +
-    '<path class="p" d="M56 42v26M56 68h20M76 68l8-14"/>' +
-    '<path class="m" d="M80 50l8 6"/>' +
-    '<path class="m" d="M20 44h14v34H20zM20 56h14M20 66h14"/>',
-
-  "ケーブルプレスダウン":
-    '<path class="s" d="M32 10v80M14 90h72M32 14h12"/>' +
-    '<circle class="s" cx="44" cy="16" r="4"/>' +
-    '<path class="m" d="M44 20v32M34 52h20"/>' +
-    '<path class="m" d="M22 44h14v34H22zM22 56h14M22 66h14"/>' +
-    '<circle class="p" cx="66" cy="30" r="5"/>' +
-    '<path class="p" d="M66 36v26M66 62l-6 26M66 62l8 26M63 42l-11 10"/>',
-
-  "アブドミナルクランチ":
-    '<path class="s" d="M32 24v66M18 90h60"/>' +
-    '<path class="s" d="M58 50v26M58 76h20M78 76v12"/>' +
-    '<circle class="p" cx="60" cy="44" r="5"/>' +
-    '<path class="p" d="M59 50l-2 20M57 70h20M58 52L44 40"/>' +
-    '<path class="m" d="M34 36h12M40 30v12"/>',
-
-  "ラットプルダウン":
-    '<path class="s" d="M24 10v80M14 90h72M24 14h14"/>' +
-    '<circle class="s" cx="38" cy="16" r="4"/>' +
-    '<path class="m" d="M38 20v16M22 36h32"/>' +
-    '<path class="m" d="M14 46h12v32H14zM14 58h12M14 68h12"/>' +
-    '<path class="s" d="M58 64h22M64 64v20"/>' +
-    '<circle class="p" cx="62" cy="46" r="5"/>' +
-    '<path class="p" d="M62 52v10M62 62h16M78 62v12M58 44l-14-8"/>',
-
-  "ローロー":
-    '<path class="s" d="M26 30v60M14 90h72"/>' +
-    '<path class="s" d="M54 46v30M54 76h22M76 76v12"/>' +
-    '<circle class="p" cx="60" cy="40" r="5"/>' +
-    '<path class="p" d="M60 46v28M60 74l16 4M56 52l-24-6"/>' +
-    '<path class="m" d="M30 42h22M32 38v10"/>' +
-    '<path class="m" d="M16 50h12v30H16zM16 60h12M16 70h12"/>',
-
-  "アシストチン":
-    '<path class="s" d="M24 14v76M76 14v76M14 90h72"/>' +
-    '<path class="m" d="M24 14h52"/>' +
-    '<circle class="p" cx="50" cy="42" r="5"/>' +
-    '<path class="p" d="M50 48v16M46 38l-8-22M54 38l8-22M50 64l8 6"/>' +
-    '<path class="m" d="M38 68h24"/>',
-
-  "レッグカール":
-    '<path class="s" d="M26 30v60M14 90h72"/>' +
-    '<path class="s" d="M48 42v32M48 74h24"/>' +
-    '<circle class="p" cx="54" cy="36" r="5"/>' +
-    '<path class="p" d="M54 42v26M54 68h20M74 68l4 14"/>' +
-    '<path class="m" d="M72 58h14M74 82l10 4"/>' +
-    '<path class="m" d="M18 44h14v34H18zM18 56h14M18 66h14"/>',
-
-  "MTSバイセップカール":
-    '<path class="s" d="M28 44v46M16 90h60"/>' +
-    '<path class="s" d="M58 58v20M58 78h18M76 78v10"/>' +
-    '<circle class="p" cx="62" cy="52" r="5"/>' +
-    '<path class="p" d="M62 58v18M62 76l14 2M59 60L40 50"/>' +
-    '<path class="m" d="M32 54l22 10M32 44h12"/>',
-
-  "ダンベルハンマーカール":
-    '<path class="s" d="M32 90h36"/>' +
-    '<circle class="p" cx="50" cy="24" r="6"/>' +
-    '<path class="p" d="M50 30v30M50 60l-7 28M50 60l7 28M50 36l-6 16M50 36l6 16"/>' +
-    '<path class="p" d="M44 52l2-12M56 52l-2-12"/>' +
-    '<path class="m" d="M44 34v10M56 34v10"/>',
-
-  "バックエクステンション":
-    '<path class="s" d="M16 92h68M30 92V74M30 74l30-22"/>' +
-    '<path class="m" d="M23 84h14M50 62l12-8"/>' +
-    '<path class="p" d="M34 82l22-16"/>' +
-    '<path class="p" d="M58 64v16"/>' +
-    '<circle class="p" cx="58" cy="85" r="5"/>',
-
-  "V-スクワット":
-    '<path class="s" d="M18 88h64M28 88L66 28M66 28l10 8"/>' +
-    '<path class="m" d="M42 68l16-10"/>' +
-    '<circle class="p" cx="48" cy="60" r="5"/>' +
-    '<path class="p" d="M48 66v10M48 76l-8 12M48 76l10 12"/>',
-
-  "シーテッドレッグプレス":
-    '<path class="s" d="M20 38v42M12 86h76"/>' +
-    '<path class="s" d="M34 46v28M34 74h24"/>' +
-    '<circle class="p" cx="40" cy="40" r="5"/>' +
-    '<path class="p" d="M40 46v22M40 68h20M60 68l12-16"/>' +
-    '<path class="m" d="M76 34v32"/>',
-
-  "ヒップ＆グルート":
-    '<path class="s" d="M26 26v64M14 90h72"/>' +
-    '<path class="s" d="M44 54h22M44 54v20"/>' +
-    '<circle class="p" cx="52" cy="44" r="5"/>' +
-    '<path class="p" d="M52 50v18M52 68l-8 20M52 68l16 10"/>' +
-    '<path class="m" d="M66 76l12 6"/>' +
-    '<path class="m" d="M30 40h12v30H30zM30 52h12M30 62h12"/>',
-
-  "ヒップアブダクション":
-    '<path class="s" d="M42 48h16v28H42zM50 76v12M34 90h32"/>' +
-    '<circle class="p" cx="50" cy="34" r="6"/>' +
-    '<path class="p" d="M50 40v10M50 56l-16 14M50 56l16 14"/>' +
-    '<path class="m" d="M26 56v20M74 56v20"/>',
-
-  "アイソラテラルハイロー":
-    '<path class="s" d="M26 18v72M14 90h64"/>' +
-    '<path class="s" d="M54 48v28M54 76h22M76 76v12"/>' +
-    '<circle class="p" cx="60" cy="42" r="5"/>' +
-    '<path class="p" d="M60 48v26M60 74l16 4M56 48l-18-8"/>' +
-    '<path class="m" d="M30 24l18 14M30 24v12"/>',
-
-  "ラットレイズ":
-    '<path class="s" d="M44 52h12v24H44zM50 76v12M36 90h28"/>' +
-    '<circle class="p" cx="50" cy="34" r="6"/>' +
-    '<path class="p" d="M50 40v12M44 44l-14 6M56 44l14 6"/>' +
-    '<path class="m" d="M24 44v18M76 44v18"/>',
-
-  "ダンベルサイドレイズ":
-    '<path class="s" d="M32 90h36"/>' +
-    '<circle class="p" cx="50" cy="26" r="6"/>' +
-    '<path class="p" d="M50 32v28M50 60l-7 28M50 60l7 28M50 38l-20 5M50 38l20 5"/>' +
-    '<path class="m" d="M26 37v12M74 37v12M22 39v8M78 39v8"/>',
-
-  "トーソローテーション":
-    '<path class="s" d="M44 58h12v18H44zM50 76v12M36 90h28"/>' +
-    '<circle class="p" cx="50" cy="32" r="6"/>' +
-    '<path class="p" d="M50 38v20M50 44l14-4M50 47l-13 4"/>' +
-    '<path class="m" d="M32 54l36-14M68 34v12"/>'
+  push: [
+    "スミスマシンベンチプレス", "アイソラテラルショルダープレス", "チェストプレス",
+    "アシストディップ", "ペクトラルフライ", "ダンベルサイドレイズ",
+    "ケーブルプレスダウン", "ラットレイズ", "トーソローテーション"
+  ],
+  pull: [
+    "アシストチン", "ローロー", "ラットプルダウン",
+    "アイソラテラルハイロー", "リアデルトフライ", "MTSバイセップカール",
+    "ダンベルハンマーカール"
+  ],
+  leg: [
+    "V-スクワット", "レッグカール", "シーテッドレッグプレス",
+    "レッグエクステンション", "バックエクステンション", "ヒップアブダクション",
+    "アブドミナルクランチ", "ヒップ＆グルート"
+  ]
 };
-const ART_FALLBACK = '<path class="s" d="M20 40v20M80 40v20M30 32v36M70 32v36M30 50h40"/>';
 
 // ===== データの保存と読み込み =========================================
 const STORAGE_KEY = "workout-logs-v1";   // トレーニング記録
@@ -1581,32 +1430,32 @@ const MUSCLE_PATHS = {
     calves: "M39 82 Q43 83.5 47 82 L46 96 L41 96 Z"
   }
 };
-// view: 見せる向き / box: サムネで切り出す範囲 / p: 主に効く / s: 補助的に効く
+// p: 主に効く / s: 補助的に効く
 const MUSCLES = {
-  "スミスマシンベンチプレス": { view: "front", box: "18 3 64 64", p: ["chest"], s: ["delt-front", "triceps"] },
-  "アイソラテラルショルダープレス": { view: "front", box: "18 3 64 64", p: ["delt-front", "delt-side"], s: ["triceps", "traps"] },
-  "チェストプレス": { view: "front", box: "18 3 64 64", p: ["chest"], s: ["delt-front", "triceps"] },
-  "アシストディップ": { view: "front", box: "18 3 64 64", p: ["chest", "triceps"], s: ["delt-front"] },
-  "リアデルトフライ": { view: "back", box: "18 3 64 64", p: ["delt-rear"], s: ["midback", "traps"] },
-  "ペクトラルフライ": { view: "front", box: "18 3 64 64", p: ["chest"], s: ["delt-front"] },
-  "レッグエクステンション": { view: "front", box: "18 36 64 64", p: ["quads"], s: [] },
-  "ケーブルプレスダウン": { view: "back", box: "18 3 64 64", p: ["triceps"], s: ["forearm"] },
-  "アブドミナルクランチ": { view: "front", box: "18 22 64 64", p: ["abs"], s: ["obliques"] },
-  "ラットプルダウン": { view: "back", box: "18 3 64 64", p: ["lats"], s: ["midback", "delt-rear", "biceps"] },
-  "ローロー": { view: "back", box: "18 3 64 64", p: ["midback", "lats"], s: ["delt-rear", "biceps"] },
-  "アシストチン": { view: "back", box: "18 3 64 64", p: ["lats"], s: ["midback", "delt-rear", "biceps"] },
-  "レッグカール": { view: "back", box: "18 36 64 64", p: ["hamstrings"], s: ["calves"] },
-  "MTSバイセップカール": { view: "front", box: "18 3 64 64", p: ["biceps"], s: ["forearm"] },
-  "ダンベルハンマーカール": { view: "front", box: "18 3 64 64", p: ["biceps", "forearm"], s: [] },
-  "バックエクステンション": { view: "back", box: "18 30 64 64", p: ["lowerback"], s: ["glutes", "hamstrings"] },
-  "V-スクワット": { view: "front", box: "18 36 64 64", p: ["quads"], s: ["glutes", "hamstrings", "adductors"] },
-  "シーテッドレッグプレス": { view: "front", box: "18 36 64 64", p: ["quads"], s: ["glutes", "hamstrings", "adductors"] },
-  "ヒップ＆グルート": { view: "back", box: "18 36 64 64", p: ["glutes"], s: ["hamstrings"] },
-  "ヒップアブダクション": { view: "back", box: "18 36 64 64", p: ["abductors"], s: ["glutes"] },
-  "アイソラテラルハイロー": { view: "back", box: "18 3 64 64", p: ["midback", "lats"], s: ["delt-rear", "biceps"] },
-  "ラットレイズ": { view: "front", box: "18 3 64 64", p: ["delt-side"], s: ["delt-front", "traps"] },
-  "ダンベルサイドレイズ": { view: "front", box: "18 3 64 64", p: ["delt-side"], s: ["delt-front", "traps"] },
-  "トーソローテーション": { view: "front", box: "18 22 64 64", p: ["obliques"], s: ["abs"] }
+  "スミスマシンベンチプレス": { p: ["chest"], s: ["delt-front", "triceps"] },
+  "アイソラテラルショルダープレス": { p: ["delt-front", "delt-side"], s: ["triceps", "traps"] },
+  "チェストプレス": { p: ["chest"], s: ["delt-front", "triceps"] },
+  "アシストディップ": { p: ["chest", "triceps"], s: ["delt-front"] },
+  "リアデルトフライ": { p: ["delt-rear"], s: ["midback", "traps"] },
+  "ペクトラルフライ": { p: ["chest"], s: ["delt-front"] },
+  "レッグエクステンション": { p: ["quads"], s: [] },
+  "ケーブルプレスダウン": { p: ["triceps"], s: ["forearm"] },
+  "アブドミナルクランチ": { p: ["abs"], s: ["obliques"] },
+  "ラットプルダウン": { p: ["lats"], s: ["midback", "delt-rear", "biceps"] },
+  "ローロー": { p: ["midback", "lats"], s: ["delt-rear", "biceps"] },
+  "アシストチン": { p: ["lats"], s: ["midback", "delt-rear", "biceps"] },
+  "レッグカール": { p: ["hamstrings"], s: ["calves"] },
+  "MTSバイセップカール": { p: ["biceps"], s: ["forearm"] },
+  "ダンベルハンマーカール": { p: ["biceps", "forearm"], s: [] },
+  "バックエクステンション": { p: ["lowerback"], s: ["glutes", "hamstrings"] },
+  "V-スクワット": { p: ["quads"], s: ["glutes", "hamstrings", "adductors"] },
+  "シーテッドレッグプレス": { p: ["quads"], s: ["glutes", "hamstrings", "adductors"] },
+  "ヒップ＆グルート": { p: ["glutes"], s: ["hamstrings"] },
+  "ヒップアブダクション": { p: ["abductors"], s: ["glutes"] },
+  "アイソラテラルハイロー": { p: ["midback", "lats"], s: ["delt-rear", "biceps"] },
+  "ラットレイズ": { p: ["delt-side"], s: ["delt-front", "traps"] },
+  "ダンベルサイドレイズ": { p: ["delt-side"], s: ["delt-front", "traps"] },
+  "トーソローテーション": { p: ["obliques"], s: ["abs"] }
 };
 
 function mirrorPath(d) {
@@ -1614,10 +1463,10 @@ function mirrorPath(d) {
   return d.replace(/-?\d+(?:\.\d+)?/g, n => (i++ % 2 === 0 ? String(+(100 - n).toFixed(1)) : n));
 }
 // info は {p, s}（種目の主・補助）か、筋肉名 → クラス名を返す関数（ホームの今週の部位）
-function muscleSVG(view, info, box) {
+function muscleSVG(view, info) {
   const both = d => '<path d="' + d + '"/><path d="' + mirrorPath(d) + '"/>';
   const wrap = (cls, d, key) => '<g class="' + cls + '" data-k="' + key + '">' + both(d) + '</g>';
-  let out = '<svg class="mm" viewBox="' + (box || "14 0 72 100") + '" aria-hidden="true">';
+  let out = '<svg class="mm" viewBox="14 0 72 100" aria-hidden="true">';
   out += '<g class="b"><circle cx="50" cy="9" r="6.2"/><rect x="46" y="13" width="8" height="7" rx="2"/>' +
          BODY_BASE.map(both).join("") + '</g>';
   const paths = MUSCLE_PATHS[view];
@@ -1628,17 +1477,19 @@ function muscleSVG(view, info, box) {
   }
   return out + '</svg>';
 }
-// 一覧のサムネ：写真があれば写真、筋肉マップがある種目はマップ、なければ器具の図
-function thumbHTML(name, photos) {
-  const info = MUSCLES[name];
-  if (photos[name] || !info) return artHTML(name, photos);
-  return muscleSVG(info.view, info, info.box);
-}
-
 function artHTML(name, photos) {
   const photo = photos[name];
   if (photo) return '<img src="' + photo + '" alt="' + name + '">';
-  return SVG_OPEN + (ART[name] || ART_FALLBACK) + '</svg>';
+  for (const [sheet, names] of Object.entries(ART)) {
+    const index = names.indexOf(name);
+    if (index < 0) continue;
+    const x = (index % 3) * 50;
+    const y = Math.floor(index / 3) * 50;
+    return '<span class="pose" aria-hidden="true" style="background-image:url(icons/exercises/' +
+      sheet + '.png);background-position:' + x + '% ' + y + '%"></span>';
+  }
+  return '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+    '<path class="fallback" d="M20 40v20M80 40v20M30 32v36M70 32v36M30 50h40"/></svg>';
 }
 
 // 種目名から、メニュー内の定義（目標レップ・注記など）を探す
@@ -2295,7 +2146,12 @@ document.getElementById("importInput").onchange = event => {
       alert(t("読み込めませんでした。書き出したJSONファイルを選んでください。"));
       return;
     }
-    if (!data || !Array.isArray(data.logs)) {
+    const isMap = value => value && typeof value === "object" && !Array.isArray(value);
+    const mapFields = ["photos", "setups", "bodyweight"];
+    if (!isMap(data) ||
+        (data.logs !== undefined && !Array.isArray(data.logs)) ||
+        mapFields.some(key => data[key] !== undefined && !isMap(data[key])) ||
+        (!Array.isArray(data.logs) && !mapFields.some(key => isMap(data[key])))) {
       alert(t("このアプリのバックアップファイルではないようです。"));
       return;
     }
@@ -2639,7 +2495,7 @@ function drawExercises() {
     const art = document.createElement("button");
     art.className = "illust";
     art.title = t("タップで拡大 / 写真を登録");
-    art.innerHTML = thumbHTML(def.name, photos);
+    art.innerHTML = artHTML(def.name, photos);
     art.onclick = () => openArtModal(def);
     top.appendChild(art);
 
